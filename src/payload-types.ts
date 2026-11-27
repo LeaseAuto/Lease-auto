@@ -309,6 +309,7 @@ export interface Brand {
 export interface Media {
   id: number;
   alt: string;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -482,6 +483,7 @@ export interface Document {
   kind?:
     ('id' | 'address' | 'payslips' | 'tax' | 'rib' | 'kbis' | 'accounts' | 'bank' | 'tradein-photo' | 'other') | null;
   deleteAfter?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1165,6 +1167,7 @@ export interface DocumentsSelect<T extends boolean = true> {
   request?: T;
   kind?: T;
   deleteAfter?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1309,6 +1312,7 @@ export interface LocalPagesSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

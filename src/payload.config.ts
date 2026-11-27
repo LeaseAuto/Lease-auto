@@ -3,8 +3,10 @@ import { resendAdapter } from '@payloadcms/email-resend'
 import { importExportPlugin } from '@payloadcms/plugin-import-export'
 import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
+import { s3Storage } from '@payloadcms/storage-s3'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 
+import { CELLAR_BUCKETS, cellarConfig } from './lib/cellar'
 import { databaseStorage } from './lib/db-storage'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { fr } from '@payloadcms/translations/languages/fr'
@@ -32,6 +34,8 @@ import { Settings } from './globals/Settings'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+
+const cellar = { enabled: !process.env.BLOB_READ_WRITE_TOKEN && Boolean(cellarConfig), config: cellarConfig ?? {} }
 
 export default buildConfig({
   serverURL,
@@ -83,18 +87,23 @@ export default buildConfig({
   }),
   sharp,
   plugins: [
-    // Fichiers : Vercel Blob si un jeton est fourni, sinon dans la base elle-même (le disque de Vercel n'est pas conservé).
-    // En local sans base distante, le disque suffit. Pas de « prefix » : il ajouterait une colonne au schéma.
+    // Fichiers, par ordre de priorité : Vercel Blob (jeton), Cellar de Clever Cloud (accès CELLAR_ADDON_*), sinon la base
+    // elle-même dès qu'elle est distante (le disque d'un hébergeur est effacé à chaque déploiement). Base locale : le disque.
+    // Pas de « prefix » : il ajouterait une colonne au schéma. Photos et justificatifs sont donc dans deux buckets séparés,
+    // servis par le site (contrôle d'accès de Payload : les justificatifs restent réservés à l'équipe).
     vercelBlobStorage({
       enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
       token: process.env.BLOB_READ_WRITE_TOKEN,
       addRandomSuffix: true,
       collections: { media: true, documents: true },
     }),
-    // Hébergeur (Vercel, Clever Cloud…) : son disque est effacé à chaque déploiement. Dès que la base est distante,
-    // les fichiers y sont rangés, quel que soit l'hébergeur ; une base locale (Docker) garde le disque.
+    s3Storage({ ...cellar, bucket: CELLAR_BUCKETS.media, collections: { media: true } }),
+    s3Storage({ ...cellar, bucket: CELLAR_BUCKETS.documents, collections: { documents: true } }),
     databaseStorage({
-      enabled: !process.env.BLOB_READ_WRITE_TOKEN && (Boolean(process.env.VERCEL || process.env.FILES_IN_DATABASE) || !/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '')),
+      enabled:
+        !process.env.BLOB_READ_WRITE_TOKEN &&
+        !cellar.enabled &&
+        (Boolean(process.env.VERCEL || process.env.FILES_IN_DATABASE) || !/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '')),
       collections: ['media', 'documents'],
     }),
     // ADM-08 : export tableur des abonnés et des demandes

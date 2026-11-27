@@ -62,7 +62,9 @@ Application **Node.js**, région Paris. Le code est prêt (construction `scripts
 | `NEXT_PUBLIC_SERVER_URL`, `APP_BASE_URL` | adresse publique du site (`https://<app>.cleverapps.io`, puis `https://www.lease-auto.fr`) |
 
 - La construction demande beaucoup de mémoire : activer une **instance de build dédiée** de taille XL dans la console Clever Cloud.
-- Fichiers (photos, justificatifs) : rangés dans la base dès qu'elle est distante, rien à configurer.
+- Fichiers (photos, justificatifs) : dans le **Cellar** dès que l'add-on est relié à l'application (variables `CELLAR_ADDON_*` automatiques). Photos dans le bucket `leasecelar`, justificatifs dans `leasecelar-justificatifs` (privé, servis par le site après contrôle d'accès). Noms modifiables par `CELLAR_BUCKET_MEDIA` / `CELLAR_BUCKET_DOCUMENTS`. Sans Cellar ni Blob, les fichiers sont rangés dans la base.
+- Copier les fichiers d'une base vers le Cellar (relançable) : `DATABASE_URL=<base> pnpm payload run src/scripts/files-to-cellar.ts`.
+- Base : add-on PostgreSQL 18 relié à l'application, `DATABASE_URL` = `POSTGRESQL_ADDON_URI`.
 - Référencement : le site reste en `noindex` tant que `NEXT_PUBLIC_SERVER_URL` n'est pas sur lease-auto.fr.
 - Auth0 : ajouter l'adresse `https://<app>.cleverapps.io` (et `/auth/callback`) dans l'application Auth0, comme les autres domaines ci-dessus.
 

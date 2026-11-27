@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "4.33.0",
+    "@aws-sdk/client-s3": "3.1178.0",
     "@payloadcms/db-postgres": "3.91.0",
     "@payloadcms/email-resend": "3.91.0",
     "@payloadcms/next": "3.91.0",
@@ -33,6 +34,7 @@
     "@payloadcms/plugin-redirects": "3.91.0",
     "@payloadcms/plugin-seo": "3.91.0",
     "@payloadcms/richtext-lexical": "3.91.0",
+    "@payloadcms/storage-s3": "3.91.0",
     "@payloadcms/storage-vercel-blob": "3.91.0",
     "@payloadcms/translations": "3.91.0",
     "@payloadcms/ui": "3.91.0",

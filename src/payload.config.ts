@@ -91,8 +91,10 @@ export default buildConfig({
       addRandomSuffix: true,
       collections: { media: true, documents: true },
     }),
+    // Hébergeur (Vercel, Clever Cloud…) : son disque est effacé à chaque déploiement. Dès que la base est distante,
+    // les fichiers y sont rangés, quel que soit l'hébergeur ; une base locale (Docker) garde le disque.
     databaseStorage({
-      enabled: !process.env.BLOB_READ_WRITE_TOKEN && Boolean(process.env.VERCEL || process.env.FILES_IN_DATABASE),
+      enabled: !process.env.BLOB_READ_WRITE_TOKEN && (Boolean(process.env.VERCEL || process.env.FILES_IN_DATABASE) || !/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '')),
       collections: ['media', 'documents'],
     }),
     // ADM-08 : export tableur des abonnés et des demandes

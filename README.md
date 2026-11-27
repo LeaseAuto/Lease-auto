@@ -45,6 +45,27 @@ Désactiver l'inscription publique (Authentication → Database → *Disable Sig
 
 Le SDK est `@auth0/nextjs-auth0` v4. Les routes sont `/auth/*`, pas `/api/auth/*` comme sur Finarent (v3).
 
+## Hébergement (Clever Cloud)
+
+Application **Node.js**, région Paris. Le code est prêt (construction `scripts/build.sh`, tâche quotidienne `clevercloud/cron.json`). Variables à définir dans l'application :
+
+| Variable | Valeur |
+|---|---|
+| `CC_NODE_VERSION` | `22` (Payload 3.91 ; la version par défaut de Clever Cloud est plus récente) |
+| `CC_NODE_BUILD_TOOL` | `pnpm` |
+| `CC_NODE_DEV_DEPENDENCIES` | `install` (la construction a besoin des dépendances de développement) |
+| `CC_POST_BUILD_HOOK` | `sh scripts/build.sh` (migrations de la base puis `next build`) |
+| `CC_RUN_COMMAND` | `pnpm start` (Next écoute le port `PORT` fourni par Clever Cloud) |
+| `CC_CACHE_DEPENDENCIES` | `true` |
+| `CC_HEALTH_CHECK_PATH` | `/` |
+| `DATABASE_URL`, `PAYLOAD_SECRET`, `AUTH0_*`, `CRON_SECRET`, `EMAIL_FROM`, `RESEND_API_KEY` | mêmes rôles que sur Vercel |
+| `NEXT_PUBLIC_SERVER_URL`, `APP_BASE_URL` | adresse publique du site (`https://<app>.cleverapps.io`, puis `https://www.lease-auto.fr`) |
+
+- La construction demande beaucoup de mémoire : activer une **instance de build dédiée** de taille XL dans la console Clever Cloud.
+- Fichiers (photos, justificatifs) : rangés dans la base dès qu'elle est distante, rien à configurer.
+- Référencement : le site reste en `noindex` tant que `NEXT_PUBLIC_SERVER_URL` n'est pas sur lease-auto.fr.
+- Auth0 : ajouter l'adresse `https://<app>.cleverapps.io` (et `/auth/callback`) dans l'application Auth0, comme les autres domaines ci-dessus.
+
 ## Organisation
 
 | Dossier | Contenu |

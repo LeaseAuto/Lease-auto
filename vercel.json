@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "sh scripts/vercel-build.sh",
+  "buildCommand": "sh scripts/build.sh",
   "crons": [{ "path": "/api/cron", "schedule": "0 6 * * *" }]
 }

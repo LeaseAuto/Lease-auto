@@ -37,8 +37,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${v.title}${color ? ` ${color}` : ''} d’occasion (${v.year})`,
     description: `${v.title} ${v.year}${color ? `, ${color}` : ''}, ${formatKm(v.mileage)}, ${FUEL_LABELS[v.fuel]?.toLowerCase()}, ${formatEUR(v.price)}${v.monthlyFrom ? ` ou dès ${formatEUR(v.monthlyFrom)}/mois` : ''}. Garantie ${v.warrantyMonths ?? 12} mois, livraison en France.`,
   })
+  // Google coupe vers 60 caractères : pour un nom de véhicule long, on retire « | Lease Auto » et la fin de la description.
+  const title = typeof base.title === 'string' && base.title.length > 50 ? { absolute: base.title } : base.title
+  const description = base.description && base.description.length > 160 ? base.description.replace(/, livraison en France\.$/, '.') : base.description
   return {
     ...base,
+    title,
+    description,
     alternates: { canonical: `/vehicule/${v.slug}` },
     openGraph: { images: base.openGraph?.images ?? [mediaSrc(photo, 'large') ?? ''] },
   }

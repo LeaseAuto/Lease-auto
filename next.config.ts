@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
       { source: '/vehicles', destination: '/vehicules', permanent: true },
       { source: '/vehicles/:slug', destination: '/vehicules', permanent: true },
       { source: '/devis', destination: '/demande', permanent: true },
+      { source: '/dossier/mon-dossier', destination: '/mon-espace', permanent: true },
       { source: '/dossier', destination: '/demande', permanent: true },
       { source: '/dossier/:path*', destination: '/demande', permanent: true },
       { source: '/services', destination: '/financement/loa', permanent: true },

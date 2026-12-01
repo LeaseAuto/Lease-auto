@@ -31,9 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const v = await getVehicle((await params).slug)
   if (!v) return {}
   const photo = v.gallery?.find((m): m is Media => typeof m === 'object')
+  // Deux annonces du même modèle (même année, même kilométrage) se distinguent par la couleur : pas de titre en double pour Google.
+  const color = v.color && !v.title.toLowerCase().includes(v.color.toLowerCase()) ? v.color.toLowerCase() : ''
   const base = seoMeta(v, {
-    title: `${v.title} d’occasion, ${v.year}, ${formatKm(v.mileage)}`,
-    description: `${v.title} ${v.year}, ${formatKm(v.mileage)}, ${FUEL_LABELS[v.fuel]?.toLowerCase()}, ${formatEUR(v.price)}${v.monthlyFrom ? ` ou dès ${formatEUR(v.monthlyFrom)}/mois` : ''}. Garantie ${v.warrantyMonths ?? 12} mois, livraison partout en France.`,
+    title: `${v.title}${color ? ` ${color}` : ''} d’occasion (${v.year})`,
+    description: `${v.title} ${v.year}${color ? `, ${color}` : ''}, ${formatKm(v.mileage)}, ${FUEL_LABELS[v.fuel]?.toLowerCase()}, ${formatEUR(v.price)}${v.monthlyFrom ? ` ou dès ${formatEUR(v.monthlyFrom)}/mois` : ''}. Garantie ${v.warrantyMonths ?? 12} mois, livraison en France.`,
   })
   return {
     ...base,

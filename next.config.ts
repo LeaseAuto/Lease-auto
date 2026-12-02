@@ -6,6 +6,10 @@ import { fileURLToPath } from 'url'
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
+// Construction sur Clever Cloud (ou LOW_MEMORY_BUILD=1) : machine modeste, on économise la mémoire.
+// Un seul processus de compilation, sans vérification des types ni ESLint (toujours faits sur Vercel et en local).
+const lowMemoryBuild = Boolean(process.env.CC_APP_ID) || process.env.LOW_MEMORY_BUILD === '1'
+
 const nextConfig: NextConfig = {
   // Auth0 est chargé à l'exécution. Le bundler sinon recompile tout le site à chaque URL
   // (require dynamique dans le SDK, compilation de 15 à 20 s).
@@ -15,7 +19,14 @@ const nextConfig: NextConfig = {
     formats: ['image/avif', 'image/webp'],
   },
   // Justificatifs et photos envoyés par les formulaires (compressés côté navigateur, 4 Mo max).
-  experimental: { serverActions: { bodySizeLimit: '5mb' } },
+  experimental: {
+    serverActions: { bodySizeLimit: '5mb' },
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
+    ...(lowMemoryBuild ? { cpus: 1 } : {}),
+  },
+  typescript: { ignoreBuildErrors: lowMemoryBuild },
+  eslint: { ignoreDuringBuilds: lowMemoryBuild },
   // SEO : adresses de l'ancien site lease-auto.fr (application React) vers leurs équivalents, en permanent.
   // Les autres anciennes adresses se règlent dans l'admin (Réglages → Redirections).
   async redirects() {

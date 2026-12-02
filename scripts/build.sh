@@ -8,4 +8,13 @@ if [ -n "$PAYLOAD_SECRET" ] && [ -n "$DATABASE_URL" ]; then
 else
   echo "⚠ PAYLOAD_SECRET ou DATABASE_URL absent des variables de l'hébergeur : migration ignorée, le site ne pourra pas lire la base."
 fi
-pnpm build
+if [ -n "$CC_APP_ID" ] && [ -r /proc/meminfo ]; then
+  # Clever Cloud : mémoire de Node réglée sur celle de la machine (400 Mo laissés au système),
+  # sinon la construction est tuée sans message quand elle dépasse.
+  MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+  HEAP=$((MEM_MB - 400)); [ "$HEAP" -gt 8000 ] && HEAP=8000
+  echo "Construction : ${MEM_MB} Mo de mémoire, ${HEAP} Mo pour Node."
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--no-deprecation --max-old-space-size=$HEAP" pnpm exec next build
+else
+  pnpm build
+fi

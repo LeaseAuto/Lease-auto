@@ -22,7 +22,8 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: '5mb' },
     webpackMemoryOptimizations: true,
-    webpackBuildWorker: true,
+    webpackBuildWorker: !lowMemoryBuild,
+    serverSourceMaps: false,
     ...(lowMemoryBuild ? { cpus: 1 } : {}),
   },
   typescript: { ignoreBuildErrors: lowMemoryBuild },
@@ -43,7 +44,13 @@ const nextConfig: NextConfig = {
       { source: '/politique-de-confidentialite', destination: '/confidentialite', permanent: true },
     ]
   },
-  webpack: (webpackConfig) => {
+  productionBrowserSourceMaps: false,
+  webpack: (webpackConfig, { dev }) => {
+    // Petite machine : pas de cache disque webpack (il double la mémoire utilisée), pas de cartes de source.
+    if (lowMemoryBuild && !dev) {
+      webpackConfig.cache = Object.freeze({ type: 'memory' })
+      webpackConfig.devtool = false
+    }
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],
       '.js': ['.ts', '.tsx', '.js', '.jsx'],

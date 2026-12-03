@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Rendez-vous' }
 const FILTERS = ['a-venir', 'a-cloturer', 'historique'] as const
 type Filter = (typeof FILTERS)[number]
 
-export default async function RendezVousPage({ searchParams }: { searchParams: Promise<{ semaine?: string; vue?: string; filtre?: string }> }) {
+export default async function RendezVousPage({ searchParams }: { searchParams: Promise<{ semaine?: string; mois?: string; vue?: string; filtre?: string }> }) {
   const sp = await searchParams
   const { payload, user } = await requireStaff()
   const nowMs = Date.now()
@@ -26,6 +26,7 @@ export default async function RendezVousPage({ searchParams }: { searchParams: P
   const now = new Date(nowMs).toISOString()
   const filtre = FILTERS.find((f) => f === sp.filtre)
   const liste = sp.vue === 'liste' || !!filtre
+  const mois = !liste && sp.vue === 'mois'
   const today = todayParis()
   const base = { collection: 'appointments' as const, depth: 1, populate: APPT_POPULATE, user, overrideAccess: false }
 
@@ -68,7 +69,8 @@ export default async function RendezVousPage({ searchParams }: { searchParams: P
   const viewPills = (
     <FilterPills
       items={[
-        { href: '/gestion/rendez-vous', label: 'Semaine', active: !liste },
+        { href: '/gestion/rendez-vous', label: 'Semaine', active: !liste && !mois },
+        { href: '/gestion/rendez-vous?vue=mois', label: 'Mois', active: mois },
         { href: '/gestion/rendez-vous?vue=liste', label: 'Liste', active: liste },
       ]}
     />
@@ -145,6 +147,137 @@ export default async function RendezVousPage({ searchParams }: { searchParams: P
           )}
         </Card>
         {active === 'historique' && history.totalDocs > rows.length && <p className="mt-3 text-sm text-ink-3">Seuls les 100 rendez-vous les plus récents sont affichés.</p>}
+      </>
+    )
+  }
+
+  // Vue Mois : toutes les semaines (du lundi au dimanche) qui touchent le mois demandé.
+  if (mois) {
+    const asked = parseDay(sp.mois ? `${sp.mois}-01` : undefined) ?? { ...today, d: 1 }
+    const first: Day = { y: asked.y, m: asked.m, d: 1 }
+    const next: Day = first.m === 12 ? { y: first.y + 1, m: 1, d: 1 } : { y: first.y, m: first.m + 1, d: 1 }
+    const prev: Day = first.m === 1 ? { y: first.y - 1, m: 12, d: 1 } : { y: first.y, m: first.m - 1, d: 1 }
+    const gridStart = mondayOf(first)
+    const gridEnd = addDays(mondayOf(addDays(next, -1)), 7)
+    const cells: Day[] = []
+    for (let d = gridStart; dayKey(d) < dayKey(gridEnd); d = addDays(d, 1)) cells.push(d)
+    const found = await payload.find({
+      ...base,
+      where: { and: [{ startsAt: { greater_than_equal: new Date(dayStart(gridStart)).toISOString() } }, { startsAt: { less_than: new Date(dayStart(gridEnd)).toISOString() } }] },
+      sort: 'startsAt',
+      limit: 1000,
+    })
+    const byDay = new Map<string, Appt[]>()
+    for (const doc of found.docs) {
+      const a = toAppt(doc, nowMs, emails)
+      const key = parisDayKey(a.startsAt)
+      byDay.set(key, [...(byDay.get(key) ?? []), a])
+    }
+    const todayKey = dayKey(today)
+    const monthKey = dayKey(first).slice(0, 7)
+    const inMonth = (d: Day) => d.m === first.m && d.y === first.y
+    const count = found.docs.filter((a) => a.status !== 'cancelled' && parisDayKey(a.startsAt).startsWith(monthKey)).length
+    const href = (d: Day) => `/gestion/rendez-vous?vue=mois&mois=${dayKey(d).slice(0, 7)}`
+    const weekHref = (d: Day) => `/gestion/rendez-vous?semaine=${dayKey(d)}`
+    const busyDays = cells.filter((d) => inMonth(d) && (byDay.get(dayKey(d))?.length ?? 0) > 0)
+    const MAX = 4
+
+    return (
+      <>
+        {header}
+        {emailNotice}
+        {closeBlock}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={href(prev)} className={`${btn.ghost} px-2.5!`} aria-label="Mois précédent">
+              <ChevronLeft className="size-4" aria-hidden />
+            </Link>
+            <Link href={href(today)} className={btn.ghost}>
+              Ce mois-ci
+            </Link>
+            <Link href={href(next)} className={`${btn.ghost} px-2.5!`} aria-label="Mois suivant">
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+            <p className="ml-1 text-sm font-bold text-primary">
+              <span className="capitalize">{dayLabel(first, { month: 'long', year: 'numeric' })}</span> <span className="font-semibold text-ink-3">· {plural(count, 'rendez-vous', 'rendez-vous')}</span>
+            </p>
+          </div>
+          {viewPills}
+        </div>
+
+        {/* Ordinateur : grille du mois. */}
+        <div className="hidden overflow-hidden rounded-2xl border border-line bg-white lg:block">
+          <div className="grid grid-cols-7 border-b border-line bg-soft">
+            {cells.slice(0, 7).map((d) => (
+              <p key={dayKey(d)} className="px-3 py-2 text-xs font-bold text-ink-3 uppercase">
+                {dayLabel(d, { weekday: 'short' })}
+              </p>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {cells.map((d, i) => {
+              const key = dayKey(d)
+              const isToday = key === todayKey
+              const list = byDay.get(key) ?? []
+              return (
+                <section
+                  key={key}
+                  aria-label={dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+                  className={`min-h-32 min-w-0 border-line p-1.5 ${i % 7 ? 'border-l' : ''} ${i >= 7 ? 'border-t' : ''} ${isToday ? 'bg-accent-soft/50' : inMonth(d) ? '' : 'bg-soft/60'}`}
+                >
+                  <Link
+                    href={weekHref(d)}
+                    title="Voir la semaine"
+                    className={`mb-1 inline-flex size-7 items-center justify-center rounded-full text-sm font-black ${isToday ? 'bg-accent text-white' : inMonth(d) ? 'text-primary hover:bg-primary/10' : 'text-ink-3 hover:bg-primary/10'}`}
+                  >
+                    {d.d}
+                  </Link>
+                  <ul className="space-y-1">
+                    {list.slice(0, MAX).map((a) => (
+                      <li key={a.id}>
+                        <AppointmentCard a={a} compact />
+                      </li>
+                    ))}
+                  </ul>
+                  {list.length > MAX && (
+                    <Link href={weekHref(d)} className="mt-1 block px-1.5 text-xs font-bold text-accent hover:underline">
+                      + {list.length - MAX} autre{list.length - MAX > 1 ? 's' : ''}
+                    </Link>
+                  )}
+                </section>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Mobile et tablette : les jours du mois qui ont des rendez-vous. */}
+        <div className="space-y-4 lg:hidden">
+          {busyDays.length ? (
+            busyDays.map((d) => {
+              const key = dayKey(d)
+              const isToday = key === todayKey
+              return (
+                <section key={key} aria-label={dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
+                  <h2 className={`mb-2 flex items-center gap-2 text-sm font-black capitalize ${isToday ? 'text-accent' : 'text-primary'}`}>
+                    {dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+                    {isToday && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] text-white normal-case">Aujourd’hui</span>}
+                  </h2>
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {(byDay.get(key) ?? []).map((a) => (
+                      <li key={a.id}>
+                        <AppointmentCard a={a} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            })
+          ) : (
+            <Card>
+              <Empty icon={CalendarDays} title="Aucun rendez-vous ce mois-ci." text="Les réservations du site et celles que vous créez s’afficheront ici." />
+            </Card>
+          )}
+        </div>
       </>
     )
   }

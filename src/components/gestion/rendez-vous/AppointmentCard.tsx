@@ -11,33 +11,45 @@ import { KindBadge, StatusBadge } from './badges'
 import { Modal } from './dialog'
 import type { Appt } from './types'
 
-/** Carte compacte de la vue Semaine ; un clic ouvre le détail et les actions. */
-export function AppointmentCard({ a }: { a: Appt }) {
+/** Carte compacte de la vue Semaine ; un clic ouvre le détail et les actions. `compact` : une seule ligne, pour la vue Mois. */
+export function AppointmentCard({ a, compact = false }: { a: Appt; compact?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const cancelled = a.status === 'cancelled'
   const toClose = a.status === 'confirmed' && a.past
   return (
     <>
-      <button
-        type="button"
-        onClick={() => ref.current?.showModal()}
-        className={`block w-full rounded-xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
-          cancelled ? 'border-line bg-soft opacity-60' : toClose ? 'border-amber-300 bg-amber-50' : a.status === 'done' ? 'border-emerald-200 bg-emerald-50' : 'border-line bg-white'
-        }`}
-      >
-        <span className="flex items-center justify-between gap-2">
-          <span className={`text-sm font-black text-primary ${cancelled ? 'line-through' : ''}`}>{fmtTime(a.startsAt)}</span>
-          <KindBadge kind={a.kind} />
-        </span>
-        <span className="mt-1 block truncate text-sm font-bold text-primary">{a.name}</span>
-        {a.vehicle && <span className="mt-0.5 block truncate text-xs text-ink-2">{a.vehicle.title}</span>}
-        {a.status !== 'confirmed' && (
-          <span className="mt-1.5 block">
-            <StatusBadge status={a.status} />
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => ref.current?.showModal()}
+          title={`${fmtTime(a.startsAt)} · ${a.name}`}
+          className={`flex w-full items-baseline gap-1.5 rounded-lg border px-1.5 py-1 text-left text-xs transition hover:shadow-sm ${cancelled ? 'border-line bg-soft opacity-60' : toClose ? 'border-amber-300 bg-amber-50' : a.status === 'done' ? 'border-emerald-200 bg-emerald-50' : 'border-line bg-white'}`}
+        >
+          <span className={`shrink-0 font-black text-primary tabular-nums ${cancelled ? 'line-through' : ''}`}>{fmtTime(a.startsAt)}</span>
+          <span className="truncate font-semibold text-ink-2">{a.name}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => ref.current?.showModal()}
+          className={`block w-full rounded-xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+            cancelled ? 'border-line bg-soft opacity-60' : toClose ? 'border-amber-300 bg-amber-50' : a.status === 'done' ? 'border-emerald-200 bg-emerald-50' : 'border-line bg-white'
+          }`}
+        >
+          <span className="flex items-center justify-between gap-2">
+            <span className={`text-sm font-black text-primary ${cancelled ? 'line-through' : ''}`}>{fmtTime(a.startsAt)}</span>
+            <KindBadge kind={a.kind} />
           </span>
-        )}
-        {toClose && <span className="mt-1.5 block text-xs font-bold text-amber-800">À clôturer</span>}
-      </button>
+          <span className="mt-1 block truncate text-sm font-bold text-primary">{a.name}</span>
+          {a.vehicle && <span className="mt-0.5 block truncate text-xs text-ink-2">{a.vehicle.title}</span>}
+          {a.status !== 'confirmed' && (
+            <span className="mt-1.5 block">
+              <StatusBadge status={a.status} />
+            </span>
+          )}
+          {toClose && <span className="mt-1.5 block text-xs font-bold text-amber-800">À clôturer</span>}
+        </button>
+      )}
 
       <Modal dialogRef={ref} title={a.name} description={`${fmtDateTime(a.startsAt)}`}>
         <div className="flex flex-wrap gap-2">

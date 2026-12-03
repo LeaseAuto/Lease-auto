@@ -30,7 +30,7 @@ const settings = await payload.findGlobal({ slug: 'settings' })
 if (!settings.openingHours?.length) {
   await payload.updateGlobal({
     slug: 'settings',
-    data: { openingHours: [{ days: 'Lundi – vendredi', hours: '9h30 – 19h' }, { days: 'Samedi', hours: '10h – 18h' }, { days: 'Dimanche', hours: 'Fermé' }] },
+    data: { openingHours: [{ days: 'Lundi – vendredi', hours: '9h30 – 13h30 et 14h30 – 18h30' }, { days: 'Samedi', hours: '9h30 – 12h30 et 13h30 – 16h30' }, { days: 'Dimanche', hours: 'Fermé' }] },
   })
   done.push('horaires (à confirmer)')
 }

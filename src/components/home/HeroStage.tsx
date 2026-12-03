@@ -13,6 +13,10 @@ export type HeroCar = {
   monthly: number
   price: number
   image?: string
+  /** Vignette nette, affichée dans la carte quand la photo est trop petite pour le plein écran. */
+  thumb?: string
+  /** La photo est assez grande pour remplir l'écran sans être floue. */
+  sharp?: boolean
 }
 
 /** Le budget fait défiler le stock : la photo et la mensualité changent ensemble. */
@@ -34,7 +38,6 @@ export function HeroStage({
   const [amount, setAmount] = useState(stock[opening]?.monthly ?? 0)
   const shown = useRef(stock[opening]?.monthly ?? 0)
   const car = stock[index]
-  const frame = car?.image || fallback
 
   useEffect(() => {
     const target = car?.monthly ?? 0
@@ -71,18 +74,20 @@ export function HeroStage({
   return (
     <section className="relative flex min-h-[100svh] items-end overflow-hidden" onMouseMove={onMove} onMouseLeave={() => setShift({ x: 0, y: 0 })}>
       <div className="absolute inset-0 transition-transform duration-700 ease-out" style={{ transform: `translate3d(${shift.x}px, ${shift.y}px, 0) scale(1.08)` }}>
-        {stock.map((c) => (
+        {/* Fond de l'agence toujours présent : une photo d'annonce trop petite serait floue en plein écran. */}
+        <Image src={fallback} alt="" fill priority sizes="100vw" className="object-cover object-[center_40%]" />
+        {stock.filter((c) => c.sharp && c.image).map((c) => (
           <Image
             key={c.slug}
-            src={c.image || fallback}
+            src={c.image!}
             alt=""
             fill
             priority={c.slug === stock[opening]?.slug}
             sizes="100vw"
+            quality={90}
             className={`object-cover object-[center_40%] transition-opacity duration-700 ${c.slug === car?.slug ? 'opacity-100' : 'opacity-0'}`}
           />
         ))}
-        {!stock.length && <Image src={frame} alt="" fill priority sizes="100vw" className="object-cover object-[center_40%]" />}
       </div>
       <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25" />
@@ -105,6 +110,11 @@ export function HeroStage({
         <div className="rounded-3xl border border-white/20 bg-white/10 p-5 text-white shadow-2xl backdrop-blur-md sm:p-6">
           {car ? (
             <>
+              {!car.sharp && car.thumb && (
+                <div className="relative mb-4 aspect-[3/2] overflow-hidden rounded-2xl">
+                  <Image key={car.slug} src={car.thumb} alt={car.title} fill sizes="(min-width: 1024px) 380px, 90vw" className="object-cover" />
+                </div>
+              )}
               <p className="text-[11px] font-bold tracking-[0.22em] text-white/70 uppercase">À partir de</p>
               <p className="mt-1 font-black tracking-tight tabular-nums" style={{ fontSize: 'clamp(52px, 6vw, 76px)', lineHeight: 0.9 }}>
                 {formatEUR(amount)}

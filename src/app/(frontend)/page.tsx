@@ -12,6 +12,9 @@ import { getHomepage, getSettings, payloadClient, visibleVehiclesWhere } from '@
 import { getFormulaRates } from '@/lib/rates'
 import type { Faq, Media } from '@/payload-types'
 
+/** En dessous de cette largeur, une photo d'annonce est floue en plein écran : l'accueil garde le fond de l'agence. */
+const HERO_MIN_WIDTH = 1400
+
 // Le stock change souvent : page régénérée au plus toutes les 5 minutes.
 export const revalidate = 300
 
@@ -82,7 +85,7 @@ export default async function HomePage() {
           .flatMap((v) => {
             const photo = v.gallery?.find((m): m is Media => typeof m === 'object')
             if (!v.slug || !v.monthlyFrom) return []
-            return [{ title: v.title, slug: v.slug, monthly: v.monthlyFrom, price: v.price, image: mediaSrc(photo, 'large') }]
+            return [{ title: v.title, slug: v.slug, monthly: v.monthlyFrom, price: v.price, image: mediaSrc(photo, 'large'), thumb: mediaSrc(photo, 'card'), sharp: (photo?.width ?? 0) >= HERO_MIN_WIDTH }]
           })
           .sort((a, b) => a.monthly - b.monthly)}
       />

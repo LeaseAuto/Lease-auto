@@ -13,7 +13,9 @@ import type { Brand, Model } from '@/payload-types'
 
 export type CatalogParams = Record<string, string | string[] | undefined>
 
-const PER_PAGE = 12
+/** Nombre d'annonces par page : le visiteur choisit, 25 par défaut. */
+const PAGE_SIZES = [25, 50, 100, 200]
+const PER_PAGE = PAGE_SIZES[0]
 const SORTS = {
   recent: { label: 'Plus récents', sort: '-createdAt' },
   'prix-asc': { label: 'Prix croissant', sort: 'price' },
@@ -49,6 +51,7 @@ export async function Catalog({ params, brand, model }: { params: CatalogParams;
     boite: one(params.boite),
     type: one(params.type),
     tri: (one(params.tri) || 'recent') as keyof typeof SORTS,
+    parPage: PAGE_SIZES.includes(n(one(params.parPage)) ?? 0) ? Number(one(params.parPage)) : PER_PAGE,
     page: Math.max(1, n(one(params.page)) ?? 1),
   }
 
@@ -64,7 +67,7 @@ export async function Catalog({ params, brand, model }: { params: CatalogParams;
   if (BODY_LABELS[f.type]) and.push({ bodyType: { equals: f.type } })
 
   const [result, brands, models] = await Promise.all([
-    payload.find({ collection: 'vehicles', where: { and }, sort: (SORTS[f.tri] ?? SORTS.recent).sort, limit: PER_PAGE, page: f.page, depth: 1 }),
+    payload.find({ collection: 'vehicles', where: { and }, sort: (SORTS[f.tri] ?? SORTS.recent).sort, limit: f.parPage, page: f.page, depth: 1 }),
     payload.find({ collection: 'brands', limit: 100, sort: 'name', depth: 0, select: { name: true, slug: true } }),
     brand
       ? payload.find({ collection: 'models', where: { brand: { equals: brand.id } }, limit: 100, sort: 'name', depth: 0, select: { name: true, slug: true } })
@@ -72,9 +75,10 @@ export async function Catalog({ params, brand, model }: { params: CatalogParams;
   ])
 
   const path = `/vehicules${brand ? `/${brand.slug}` : ''}${model ? `/${model.slug}` : ''}`
-  const pageHref = (page: number) => {
+  const pageHref = (page: number, parPage = f.parPage) => {
     const qs = new URLSearchParams()
-    for (const [k, v] of Object.entries(f)) if (v && k !== 'page' && !(k === 'tri' && v === 'recent')) qs.set(k, String(v))
+    for (const [k, v] of Object.entries(f)) if (v && k !== 'page' && k !== 'parPage' && !(k === 'tri' && v === 'recent')) qs.set(k, String(v))
+    if (parPage !== PER_PAGE) qs.set('parPage', String(parPage))
     if (page > 1) qs.set('page', String(page))
     const s = qs.toString()
     return `${path}${s ? `?${s}` : ''}`
@@ -109,6 +113,7 @@ export async function Catalog({ params, brand, model }: { params: CatalogParams;
             <SlidersHorizontal className="size-4 text-accent" aria-hidden /> Filtrer et trier
           </label>
           <form action="/vehicules" className="mt-5 hidden space-y-4 text-sm peer-checked:block lg:block">
+            {f.parPage !== PER_PAGE && <input type="hidden" name="parPage" value={f.parPage} />}
             <FilterSelect label="Marque" name="marque" value={brand?.slug ?? ''} options={[['', 'Toutes'], ...brands.docs.map((b) => [b.slug ?? '', b.name] as [string, string])]} />
             {models && models.docs.length > 0 && (
               <FilterSelect label="Modèle" name="modele" value={model?.slug ?? ''} options={[['', 'Tous'], ...models.docs.map((m) => [m.slug ?? '', m.name] as [string, string])]} />
@@ -140,22 +145,41 @@ export async function Catalog({ params, brand, model }: { params: CatalogParams;
             </div>
           )}
 
-          {result.totalPages > 1 && (
-            <nav aria-label="Pagination" className="mt-10 flex items-center justify-center gap-2">
-              {result.hasPrevPage && (
-                <Link href={pageHref(f.page - 1)} className="btn-ghost px-4!" aria-label="Page précédente">
-                  <ChevronLeft className="size-4" />
-                </Link>
+          {result.totalDocs > PER_PAGE && (
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
+              <p className="flex items-center gap-1 text-sm text-ink-2">
+                <span className="mr-1 font-bold">Afficher</span>
+                {PAGE_SIZES.map((size) =>
+                  size === f.parPage ? (
+                    <span key={size} aria-current="true" className="rounded-full bg-primary px-3 py-1.5 font-bold text-white">
+                      {size}
+                    </span>
+                  ) : (
+                    <Link key={size} href={pageHref(1, size)} rel="nofollow" className="rounded-full px-3 py-1.5 font-bold text-primary hover:bg-primary/10" aria-label={`Afficher ${size} véhicules par page`}>
+                      {size}
+                    </Link>
+                  ),
+                )}
+                <span className="ml-1">par page</span>
+              </p>
+              {result.totalPages > 1 && (
+                <nav aria-label="Pagination" className="flex items-center gap-2">
+                  {result.hasPrevPage && (
+                    <Link href={pageHref(f.page - 1)} className="btn-ghost px-4!" aria-label="Page précédente">
+                      <ChevronLeft className="size-4" />
+                    </Link>
+                  )}
+                  <span className="px-4 text-sm font-bold text-ink-2">
+                    Page {result.page} sur {result.totalPages}
+                  </span>
+                  {result.hasNextPage && (
+                    <Link href={pageHref(f.page + 1)} className="btn-ghost px-4!" aria-label="Page suivante">
+                      <ChevronRight className="size-4" />
+                    </Link>
+                  )}
+                </nav>
               )}
-              <span className="px-4 text-sm font-bold text-ink-2">
-                Page {result.page} sur {result.totalPages}
-              </span>
-              {result.hasNextPage && (
-                <Link href={pageHref(f.page + 1)} className="btn-ghost px-4!" aria-label="Page suivante">
-                  <ChevronRight className="size-4" />
-                </Link>
-              )}
-            </nav>
+            </div>
           )}
 
           <section className="card mt-12 p-6 sm:p-8">

@@ -15,6 +15,15 @@ import type { Faq, Media } from '@/payload-types'
 /** En dessous de cette largeur, une photo d'annonce est floue en plein écran : l'accueil garde le fond de l'agence. */
 const HERO_MIN_WIDTH = 1400
 
+/** Nombre de voitures proposées par le curseur de l'accueil. */
+const HERO_CHOICES = 9
+
+/** `count` éléments répartis régulièrement dans une liste triée, premier et dernier compris. */
+function spread<T>(sorted: T[], count: number): T[] {
+  if (sorted.length <= count) return sorted
+  return Array.from({ length: count }, (_, i) => sorted[Math.round((i * (sorted.length - 1)) / (count - 1))])
+}
+
 // Le stock change souvent : page régénérée au plus toutes les 5 minutes.
 export const revalidate = 300
 
@@ -24,11 +33,23 @@ export default async function HomePage() {
   const payload = await payloadClient()
   const [home, settings, where] = await Promise.all([getHomepage(), getSettings(), visibleVehiclesWhere()])
 
+  // Curseur de l'accueil : des voitures réparties sur tout le stock, de la plus accessible à la plus exclusive
+  // (et non les seules moins chères), pour que le curseur montre de vraies différences.
+  const priced = await payload.find({
+    collection: 'vehicles',
+    where: { and: [...where.and, { status: { not_equals: 'sold' } }, { monthlyFrom: { greater_than: 0 } }] },
+    limit: 500,
+    sort: 'monthlyFrom',
+    depth: 0,
+    select: { monthlyFrom: true },
+  })
+  const stageIds = spread(priced.docs.map((v) => v.id), HERO_CHOICES)
+
   const [stage, featured, reviews, faqsFallback] = await Promise.all([
     payload.find({
       collection: 'vehicles',
-      where: { and: [...where.and, { status: { not_equals: 'sold' } }, { monthlyFrom: { greater_than: 0 } }] },
-      limit: 5,
+      where: { and: [...where.and, { id: { in: stageIds } }] },
+      limit: HERO_CHOICES,
       sort: 'monthlyFrom',
       depth: 1,
     }),

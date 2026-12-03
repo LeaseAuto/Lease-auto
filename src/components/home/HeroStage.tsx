@@ -32,7 +32,8 @@ export function HeroStage({
   cars: HeroCar[]
 }) {
   const stock = cars.length ? cars : []
-  const opening = Math.max(stock.length - 1, 0)
+  // Le curseur s'ouvre sur la voiture la plus accessible : le « à partir de » affiche le vrai premier prix.
+  const opening = 0
   const [index, setIndex] = useState(opening)
   const [shift, setShift] = useState({ x: 0, y: 0 })
   const [amount, setAmount] = useState(stock[opening]?.monthly ?? 0)

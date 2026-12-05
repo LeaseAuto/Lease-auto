@@ -15,7 +15,11 @@ if [ -n "$CC_APP_ID" ] && [ -r /proc/meminfo ]; then
   MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
   HEAP=$((MEM_MB * 45 / 100)); [ "$HEAP" -gt 8000 ] && HEAP=8000
   echo "Construction : ${MEM_MB} Mo de mémoire, ${HEAP} Mo pour Node."
-  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--no-deprecation --max-old-space-size=$HEAP" pnpm exec next build
+  # En deux étapes : la compilation rend sa mémoire avant la génération des pages. En une seule,
+  # les deux s'additionnent et la génération reste bloquée sur une machine de 2 Go (constaté avec Next 15.5).
+  export NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--no-deprecation --max-old-space-size=$HEAP"
+  pnpm exec next build --experimental-build-mode compile
+  pnpm exec next build --experimental-build-mode generate
 else
   pnpm build
 fi

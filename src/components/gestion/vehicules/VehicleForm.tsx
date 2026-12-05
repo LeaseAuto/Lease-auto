@@ -4,7 +4,7 @@ import { Camera, CheckCircle2, Euro, ExternalLink, FileText, Gauge, IdCard, List
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
-import { createBrand, createModel, deleteVehicle, saveVehicle } from '@/app/(gestion)/gestion/vehicules/actions'
+import { createBrand, createModel, deleteVehicle, readVehicleDoc, saveVehicle } from '@/app/(gestion)/gestion/vehicules/actions'
 import { Badge, btn, Card, field, label as labelCls, PageHeader } from '@/components/gestion/ui'
 import { ago, euro, VEHICLE_STATUS } from '@/lib/gestion/labels'
 import type { Vehicle } from '@/payload-types'
@@ -87,6 +87,9 @@ export function VehicleForm({
   const [toast, setToast] = useState(justSaved ? 'Enregistré' : '')
   const dialog = useRef<HTMLDialogElement>(null)
   const [deleteError, setDeleteError] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [imported, setImported] = useState<{ file: string; fields: string[]; warnings: string[] } | null>(null)
+  const [importError, setImportError] = useState('')
 
   // Toast après création : on retire ?enregistre=1 de l'adresse.
   useEffect(() => {
@@ -122,6 +125,56 @@ export function VehicleForm({
     setV((x) => ({ ...x, brand, model, title: !x.title.trim() || x.title === suggestion ? next : x.title }))
     setDirty(true)
     setErrors(({ brand: _b, model: _m, title: _t, ...rest }) => rest)
+  }
+
+  /** Fiche Word de l'agence : les champs reconnus remplacent ceux du formulaire. Rien n'est enregistré avant « Enregistrer ». */
+  async function importDoc(file: File) {
+    setImporting(true)
+    setImportError('')
+    const form = new FormData()
+    form.set('file', file)
+    const r = await readVehicleDoc(form).catch(() => null)
+    setImporting(false)
+    if (!r) return setImportError('La lecture du document a échoué. Réessayez.')
+    if (!r.ok) return setImportError(r.error)
+    const { doc } = r
+    const filled: string[] = []
+    const next: VehicleInput = { ...v }
+    const put = <K extends keyof VehicleInput>(key: K, value: VehicleInput[K] | undefined) => {
+      if (value === undefined || value === null || value === '') return
+      next[key] = value
+      filled.push(FIELD_LABELS[key as string] ?? String(key))
+    }
+    put('title', doc.title)
+    // Marque et modèle : seulement si la fiche n'en a pas encore.
+    if (!v.brand && r.brand) {
+      put('brand', r.brand)
+      put('model', r.model ?? undefined)
+    }
+    put('price', doc.price)
+    put('mileage', doc.mileage)
+    put('year', doc.year)
+    put('firstRegistration', doc.firstRegistration)
+    put('fuel', doc.fuel)
+    put('gearbox', doc.gearbox)
+    put('powerHp', doc.powerHp)
+    put('fiscalHp', doc.fiscalHp)
+    put('doors', doc.doors)
+    put('co2', doc.co2)
+    if (doc.equipment.length) put('equipment', doc.equipment)
+    if (doc.monthly) {
+      const { amount, months, deposit } = doc.monthly
+      next.monthlies = v.monthlies.map((m) => (m.formula === 'loa' ? { ...m, manual: true, amount, months, deposit } : m))
+      filled.push('Mensualité LOA')
+    }
+    if (doc.description) {
+      setDesc(doc.description)
+      filled.push(FIELD_LABELS.description)
+    }
+    setV(next)
+    setDirty(true)
+    setErrors({})
+    setImported({ file: file.name, fields: filled, warnings: doc.warnings })
   }
 
   const num = (k: NumKey, extra: { step?: string; min?: number; max?: number } = {}) => ({
@@ -287,6 +340,47 @@ export function VehicleForm({
       )}
 
       <div className="mx-auto max-w-5xl space-y-6">
+        <Card title="Importer une fiche Word" icon={FileText}>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className={`${btn.ghost} cursor-pointer ${importing ? 'pointer-events-none opacity-60' : ''}`}>
+              {importing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+              {importing ? 'Lecture…' : 'Choisir un document .docx'}
+              <input
+                type="file"
+                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="sr-only"
+                disabled={importing}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) void importDoc(file)
+                }}
+              />
+            </label>
+            <p className="min-w-0 flex-1 text-sm text-ink-3">
+              La fiche de l’agence (titre avec prix, kilométrage, année, financement, équipements) remplit les champs ci-dessous. Les photos ne sont pas reprises.
+            </p>
+          </div>
+          {importError && (
+            <p role="alert" className="mt-3 text-sm font-semibold text-accent-dark">
+              {importError}
+            </p>
+          )}
+          {imported && (
+            <div role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+              <p className="font-bold">
+                « {imported.file} » : {imported.fields.length} champs remplis. Relisez, puis enregistrez.
+              </p>
+              <p className="mt-1">{imported.fields.join(' · ')}</p>
+              {imported.warnings.map((w) => (
+                <p key={w} className="mt-2 flex items-start gap-2 font-semibold text-amber-800">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  {w}
+                </p>
+              ))}
+            </div>
+          )}
+        </Card>
         <Card title={`Photos (${photos.length})`} icon={Camera}>
           <PhotoManager
             photos={photos}

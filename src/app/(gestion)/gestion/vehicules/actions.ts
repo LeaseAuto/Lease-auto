@@ -15,8 +15,10 @@ import {
   type Result,
   type VehicleInput,
 } from '@/components/gestion/vehicules/shared'
+import { loadOptions } from '@/components/gestion/vehicules/load'
 import { slugify } from '@/fields/slug'
 import { isAdminUser, requireStaff, type Staff } from '@/lib/gestion/session'
+import { docxLines, matchBrandModel, parseVehicleLines, type VehicleDoc } from '@/lib/gestion/vehicle-doc'
 import { mediaSrc } from '@/lib/media'
 import type { Vehicle } from '@/payload-types'
 
@@ -249,6 +251,25 @@ export async function uploadPhoto(form: FormData): Promise<Result<{ id: number; 
     }
     return { ok: false, error: `« ${file.name} » n’a pas pu être enregistrée. Réessayez.` }
   }
+}
+
+/** Lit une fiche véhicule Word (.docx) et renvoie ce qui a été reconnu. N'enregistre rien : le formulaire est pré-rempli pour relecture. */
+export async function readVehicleDoc(form: FormData): Promise<Result<{ doc: VehicleDoc; brand: number | null; model: number | null }>> {
+  const { payload, user } = await requireStaff()
+  const file = form.get('file')
+  if (!(file instanceof File) || !file.size) return { ok: false, error: 'Aucun fichier reçu.' }
+  if (!/\.docx$/i.test(file.name)) {
+    return { ok: false, error: `« ${file.name} » n’est pas un document Word (.docx). Un ancien fichier .doc est à réenregistrer en .docx depuis Word.` }
+  }
+  if (file.size > 4 * 1024 * 1024) return { ok: false, error: `« ${file.name} » est trop lourd (4 Mo au maximum). Retirez les images du document.` }
+  const lines = docxLines(Buffer.from(await file.arrayBuffer()))
+  if (!lines?.length) return { ok: false, error: `« ${file.name} » n’a pas pu être lu. Ouvrez-le dans Word et réenregistrez-le en .docx.` }
+  const doc = parseVehicleLines(lines)
+  if (!doc.price && !doc.mileage && !doc.equipment.length) {
+    return { ok: false, error: `« ${file.name} » ne ressemble pas à une fiche véhicule : ni prix, ni kilométrage, ni équipements reconnus.` }
+  }
+  const { brands, models } = await loadOptions(payload, user)
+  return { ok: true, doc, ...matchBrandModel(doc.title ?? '', brands, models) }
 }
 
 const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 80)

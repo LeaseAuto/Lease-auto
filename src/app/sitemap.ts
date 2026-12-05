@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 /** SEO-06 : plan du site généré automatiquement (pages, véhicules en ligne, marques, modèles, guides, pages locales). */
 const staticEntries = (base: string): MetadataRoute.Sitemap => {
-  const statics = ['', '/vehicules', '/simulateur', '/demande', '/reprise', '/rendez-vous', '/agence', '/contact', '/faq', '/guides', '/mentions-legales', '/confidentialite', '/conditions-generales', '/cookies']
+  const statics = ['', '/vehicules', '/simulateur', '/demande', '/reprise', '/rendez-vous', '/agence', '/contact', '/faq', '/documents', '/guides', '/mentions-legales', '/confidentialite', '/conditions-generales', '/cookies']
   return [
     ...statics.map((p) => ({ url: `${base}${p}`, changeFrequency: p === '' || p === '/vehicules' ? ('daily' as const) : ('monthly' as const), priority: p === '' ? 1 : 0.6 })),
     ...Object.keys(FORMULAS).map((f) => ({ url: `${base}/financement/${f}`, changeFrequency: 'monthly' as const, priority: 0.8 })),

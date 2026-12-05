@@ -136,6 +136,7 @@ export async function Footer() {
               <li><Link href="/rendez-vous" className={linkClass}>Prendre rendez-vous</Link></li>
               <li><Link href="/guides" className={linkClass}>Guides et conseils</Link></li>
               <li><Link href="/faq" className={linkClass}>FAQ</Link></li>
+              <li><Link href="/documents" className={linkClass}>Documents à transmettre</Link></li>
               <li><Link href="/contact" className={linkClass}>Contact</Link></li>
             </FooterColumn>
             <FooterColumn title="Horaires">

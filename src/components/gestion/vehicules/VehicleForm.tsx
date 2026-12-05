@@ -12,6 +12,7 @@ import type { Vehicle } from '@/payload-types'
 import { PhotoManager } from './PhotoManager'
 import {
   BODY_OPTIONS,
+  COLOR_OPTIONS,
   CRITAIR_OPTIONS,
   FIELD_LABELS,
   FORMULA_LABELS,
@@ -19,6 +20,7 @@ import {
   GEARBOX_OPTIONS,
   formatPlate,
   isSivPlate,
+  matchColor,
   parseList,
   suggestTitle,
   validateVehicle,
@@ -161,6 +163,7 @@ export function VehicleForm({
     put('fiscalHp', doc.fiscalHp)
     put('doors', doc.doors)
     put('co2', doc.co2)
+    put('color', doc.color ? matchColor(doc.color) : undefined)
     if (doc.equipment.length) put('equipment', doc.equipment)
     if (doc.monthly) {
       const { amount, months, deposit } = doc.monthly
@@ -358,12 +361,15 @@ export function VehicleForm({
               />
             </label>
             <p className="min-w-0 flex-1 text-sm text-ink-3">
-              La fiche de l’agence (titre avec prix, kilométrage, année, financement, équipements) remplit les champs ci-dessous. Les photos ne sont pas reprises.
+              La fiche de l’agence (titre avec prix, kilométrage, année, financement, équipements) remplit les champs ci-dessous. Les photos ne sont pas reprises.{' '}
+              <a href="/modeles/fiche-vehicule.docx" download className="font-bold text-accent hover:underline">
+                Télécharger le modèle de fiche
+              </a>
             </p>
           </div>
           {importError && (
             <p role="alert" className="mt-3 text-sm font-semibold text-accent-dark">
-              {importError}
+              {importError} Utilisez le modèle de fiche ci-dessus.
             </p>
           )}
           {imported && (
@@ -540,7 +546,15 @@ export function VehicleForm({
               <input {...num('seats', { max: 9 })} />
             </F>
             <F id="color" text="Couleur" error={errors.color}>
-              <input {...aria('color')} className={field} value={v.color} onChange={(e) => set('color', e.target.value)} maxLength={60} />
+              <select {...aria('color')} className={field} value={v.color} onChange={(e) => set('color', e.target.value)}>
+                <option value="">Non précisée</option>
+                {v.color && !(COLOR_OPTIONS as readonly string[]).includes(v.color) && <option value={v.color}>{v.color}</option>}
+                {COLOR_OPTIONS.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
             </F>
             <F id="co2" text="CO₂ (g/km)" error={errors.co2}>
               <input {...num('co2')} />

@@ -68,6 +68,31 @@ export const BODY_OPTIONS: { value: NonNullable<Vehicle['bodyType']>; label: str
   { value: 'coupe', label: 'Coupé / cabriolet' },
   { value: 'utilitaire', label: 'Utilitaire' },
 ]
+/** Couleurs proposées dans la liste. Une couleur déjà saisie hors liste reste affichée telle quelle. */
+export const COLOR_OPTIONS = ['Blanc', 'Noir', 'Gris', 'Argent', 'Bleu', 'Rouge', 'Bordeaux', 'Vert', 'Jaune', 'Orange', 'Marron', 'Beige', 'Or', 'Violet'] as const
+
+/** « Noire », « Gris Indium métallisé » → la couleur de la liste ; texte d'origine si aucune ne correspond. */
+export function matchColor(text: string): string {
+  const t = text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+  const stems: [RegExp, (typeof COLOR_OPTIONS)[number]][] = [
+    [/blanc/, 'Blanc'],
+    [/noir/, 'Noir'],
+    [/argent|silver/, 'Argent'],
+    [/gris|anthracite/, 'Gris'],
+    [/bordeaux/, 'Bordeaux'],
+    [/bleu/, 'Bleu'],
+    [/rouge/, 'Rouge'],
+    [/vert/, 'Vert'],
+    [/jaune/, 'Jaune'],
+    [/orange/, 'Orange'],
+    [/marron|brun/, 'Marron'],
+    [/beige|sable/, 'Beige'],
+    [/violet|mauve/, 'Violet'],
+    [/(^| )or( |$)|dore/, 'Or'],
+  ]
+  return stems.find(([re]) => re.test(t))?.[1] ?? text.trim()
+}
+
 export const CRITAIR_OPTIONS = ['0', '1', '2', '3', '4', '5'] as const
 
 export const FUEL_LABEL: Record<string, string> = Object.fromEntries(FUEL_OPTIONS.map((o) => [o.value, o.label]))

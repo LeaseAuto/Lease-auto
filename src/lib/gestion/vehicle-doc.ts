@@ -15,12 +15,13 @@ export type VehicleDoc = {
   powerHp?: number
   doors?: number
   co2?: number
+  color?: string
   fuel?: Vehicle['fuel']
   gearbox?: Vehicle['gearbox']
   monthly?: { amount: number; months: number | null; deposit: number | null }
   equipment: string[]
   description: string
-  /** Points à vérifier par l'utilisateur (valeurs contradictoires dans la fiche). */
+  /** Points à vérifier par l'utilisateur : valeurs contradictoires, rubriques du modèle de fiche non retrouvées. */
   warnings: string[]
 }
 
@@ -138,6 +139,7 @@ export function parseVehicleLines(lines: string[]): VehicleDoc {
     if (key.startsWith('puissance fiscale')) return void (doc.fiscalHp = int(value))
     if (key.startsWith('emission')) return void (doc.co2 = int(value.match(/\d+/)?.[0]))
     if (key.startsWith('carburant') || key.startsWith('energie')) return void (doc.fuel = FUELS.find(([re]) => re.test(plain(value)))?.[1])
+    if (key.startsWith('couleur')) return void (doc.color = value.slice(0, 40))
     if (key.startsWith('boite')) return void (doc.gearbox = /auto|dsg|tronic|edc|eat/.test(plain(value)) ? 'automatique' : /manu/.test(plain(value)) ? 'manuelle' : undefined)
 
     // Phrase de financement : mensualité, durée et apport. Elle reste aussi dans la description.
@@ -156,6 +158,21 @@ export function parseVehicleLines(lines: string[]): VehicleDoc {
     doc.warnings.push(`La fiche indique deux mensualités différentes : ${titleMonthly} € dans le titre et ${doc.monthly.amount} € dans le texte. Celle du titre a été retenue : vérifiez-la.`)
     doc.monthly.amount = titleMonthly
   } else if (titleMonthly && !doc.monthly) doc.monthly = { amount: titleMonthly, months: null, deposit: null }
+  // Rubriques du modèle de fiche non retrouvées : le document ne suit sans doute pas le gabarit.
+  const missing = (
+    [
+      ['le prix', doc.price],
+      ['le kilométrage', doc.mileage],
+      ['l’année', doc.year],
+      ['le carburant', doc.fuel],
+      ['la boîte de vitesses', doc.gearbox],
+      ['la mensualité', doc.monthly],
+      ['les équipements', doc.equipment.length],
+    ] as const
+  )
+    .filter(([, found]) => !found)
+    .map(([name]) => name)
+  if (missing.length) doc.warnings.unshift(`Non retrouvé dans ce document : ${missing.join(', ')}. Il ne suit pas tout à fait le modèle de fiche : complétez ces champs à la main, ou corrigez le document et réimportez-le.`)
   return doc
 }
 

@@ -11,6 +11,7 @@ const FICHE = [
   'Emissions de CO2 : 138g/km',
   'Carburant : Essence',
   'Boite de vitesse : Automatique',
+  'Couleur : Gris Indium',
   'Financement sur 60 mois avec un Apport de 3 000€ et une mensualité de 465€ TTC (EXTENSION DE GARANTIE 5 ANS un supplément de 26€).',
   'Prix d’achat : 21 658 HT ou 25 990€ TTC',
   'Équipements & options',
@@ -28,7 +29,7 @@ describe('fiche véhicule Word', () => {
   it('lit le titre, les caractéristiques, le financement et les équipements', () => {
     const d = parseVehicleLines(FICHE)
     expect(d.title).toBe('VOLKSWAGEN T-ROC II 1.5 TSI EVO 150 CH START/STOP STYLE DSG7 5P')
-    expect(d).toMatchObject({ price: 25990, mileage: 49689, year: 2022, firstRegistration: '2022-04-27', fiscalHp: 8, co2: 138, powerHp: 150, doors: 5, fuel: 'essence', gearbox: 'automatique' })
+    expect(d).toMatchObject({ price: 25990, mileage: 49689, year: 2022, firstRegistration: '2022-04-27', fiscalHp: 8, co2: 138, powerHp: 150, doors: 5, fuel: 'essence', gearbox: 'automatique', color: 'Gris Indium' })
     expect(d.monthly).toEqual({ amount: 465, months: 60, deposit: 3000 })
     expect(d.equipment).toEqual(['Toit ouvrant', 'Light Assist : Régulation automatique des feux de route'])
     expect(d.description).toContain('Finition : STYLE')
@@ -41,7 +42,13 @@ describe('fiche véhicule Word', () => {
     const d = parseVehicleLines(['AUDI R8 II 5.2 V10 FSI 570 CH QUATTRO S-TRONIC 139 990€ ou 2 559€/MOIS', 'Financement possible sur 61 mois avec un apport de 15 000€ et une mensualité de 568€ TTC. Prix : 139 990€ TTC'])
     expect(d.price).toBe(139990)
     expect(d.monthly).toEqual({ amount: 2559, months: 61, deposit: 15000 })
-    expect(d.warnings).toHaveLength(1)
+    expect(d.warnings).toHaveLength(2)
+    expect(d.warnings[0]).toContain('le kilométrage')
+  })
+
+  it('prévient quand le document ne suit pas le modèle', () => {
+    const d = parseVehicleLines(['Peugeot 208 à vendre', 'Très belle voiture, 12 990 € à débattre.'])
+    expect(d.warnings[0]).toMatch(/Non retrouvé.*le kilométrage.*les équipements/)
   })
 
   it('reconnaît la marque en tête du titre et le modèle le plus précis', () => {

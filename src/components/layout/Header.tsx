@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator, CarFront, ChevronDown, FileSignature, KeyRound, Menu, Phone, UserRound, Wallet, X } from 'lucide-react'
+import { Calculator, CarFront, ChevronDown, FileSignature, FolderOpen, KeyRound, Menu, Phone, UserRound, Wallet, X } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -13,6 +13,7 @@ const financing = [
   { name: 'LLD', desc: 'Location longue durée, sans engagement d’achat', href: '/financement/lld', icon: FileSignature },
   { name: 'Crédit auto', desc: 'Vous êtes propriétaire dès le départ', href: '/financement/credit', icon: Wallet },
   { name: 'Simulateur', desc: 'Calculez votre mensualité, TAEG et coût total', href: '/simulateur', icon: Calculator },
+  { name: 'Documents à transmettre', desc: 'Les justificatifs à réunir pour votre dossier', href: '/documents', icon: FolderOpen },
 ]
 
 const links = [
@@ -149,7 +150,7 @@ export function Header({ phone, phoneHref }: { phone?: string | null; phoneHref?
 
         <div className={`transition-all duration-300 xl:hidden ${mobileOpen ? 'max-h-[calc(100dvh-4.5rem)] overflow-y-auto pb-6 opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
           <div className="space-y-1 border-t border-line pt-4">
-            {[...links.slice(0, 2), ...financing.filter((f) => f.href !== '/simulateur').map((f) => ({ label: `Financement ${f.name}`, href: f.href })), ...links.slice(2)].map((item) => (
+            {[...links.slice(0, 2), ...financing.filter((f) => f.href !== '/simulateur').map((f) => ({ label: f.href === '/documents' ? f.name : `Financement ${f.name}`, href: f.href })), ...links.slice(2)].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

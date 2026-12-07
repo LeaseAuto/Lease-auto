@@ -5,6 +5,7 @@ import { notifyNewRequest } from '@/lib/notifications'
 import { payloadClient } from '@/lib/payload'
 import { emailEnabled, uploadsEnabled } from '@/lib/services'
 import { checkSpam } from '@/lib/spam'
+import { hasLink, isPhone } from '@/lib/spam-rules'
 import { DOCUMENT_KINDS, readFiles } from '@/lib/uploads'
 import type { Document, Request } from '@/payload-types'
 
@@ -16,7 +17,6 @@ const num = (form: FormData, key: string) => {
   return Number.isFinite(v) && v >= 0 ? v : undefined
 }
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)
-const isPhone = (v: string) => v.replace(/\D/g, '').length >= 9
 
 const pick = <T extends string>(value: string, allowed: readonly T[]) => (allowed.includes(value as T) ? (value as T) : undefined)
 
@@ -35,6 +35,7 @@ export async function submitRequest(form: FormData): Promise<ActionResult> {
   if (!firstName || !lastName) return { ok: false, error: 'Merci d’indiquer votre prénom et votre nom.' }
   if (!isEmail(email)) return { ok: false, error: 'Adresse e-mail invalide.' }
   if (!isPhone(phone)) return { ok: false, error: 'Numéro de téléphone invalide.' }
+  if (hasLink(str(form, 'message', 3000))) return { ok: false, error: 'Les liens et adresses de sites ne sont pas acceptés dans le message. Retirez-les, puis renvoyez.' }
   if (form.get('privacy') !== 'on') return { ok: false, error: 'Merci d’accepter la politique de confidentialité.' }
 
   // Sans stockage de fichiers, les pièces ne sont pas proposées : on ignore ce qui arriverait quand même.

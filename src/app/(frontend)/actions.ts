@@ -5,6 +5,7 @@ import { notifyNewRequest } from '@/lib/notifications'
 import { payloadClient } from '@/lib/payload'
 import { emailEnabled, uploadsEnabled } from '@/lib/services'
 import { checkSpam } from '@/lib/spam'
+import { missingRequired } from '@/lib/required-documents'
 import { hasLink, isPhone } from '@/lib/spam-rules'
 import { DOCUMENT_KINDS, readFiles } from '@/lib/uploads'
 import type { Document, Request } from '@/payload-types'
@@ -16,6 +17,9 @@ const num = (form: FormData, key: string) => {
   const v = Number(String(form.get(key) ?? '').replace(/\s/g, '').replace(',', '.'))
   return Number.isFinite(v) && v >= 0 ? v : undefined
 }
+const BAD_EMAIL = 'Vérifiez votre adresse e-mail : elle doit ressembler à nom@exemple.fr.'
+const BAD_PHONE = 'Vérifiez votre numéro : 10 chiffres (06 12 34 56 78) ou avec l’indicatif du pays (+32…).'
+const DOWN = 'Le service est momentanément indisponible. Réessayez dans quelques minutes, ou appelez-nous.'
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)
 
 const pick = <T extends string>(value: string, allowed: readonly T[]) => (allowed.includes(value as T) ? (value as T) : undefined)
@@ -31,10 +35,10 @@ export async function submitRequest(form: FormData): Promise<ActionResult> {
   const email = str(form, 'email', 160).toLowerCase()
   const phone = str(form, 'phone', 30)
 
-  if (!type) return { ok: false, error: 'Type de demande inconnu.' }
+  if (!type) return { ok: false, error: 'Formulaire incomplet. Rechargez la page, puis renvoyez votre demande.' }
   if (!firstName || !lastName) return { ok: false, error: 'Merci d’indiquer votre prénom et votre nom.' }
-  if (!isEmail(email)) return { ok: false, error: 'Adresse e-mail invalide.' }
-  if (!isPhone(phone)) return { ok: false, error: 'Numéro de téléphone invalide.' }
+  if (!isEmail(email)) return { ok: false, error: BAD_EMAIL }
+  if (!isPhone(phone)) return { ok: false, error: BAD_PHONE }
   if (hasLink(str(form, 'message', 3000))) return { ok: false, error: 'Les liens et adresses de sites ne sont pas acceptés dans le message. Retirez-les, puis renvoyez.' }
   if (form.get('privacy') !== 'on') return { ok: false, error: 'Merci d’accepter la politique de confidentialité.' }
 
@@ -70,7 +74,7 @@ export async function submitRequest(form: FormData): Promise<ActionResult> {
       profile: pick(str(form, 'profile'), ['cdi', 'cdd', 'independant', 'societe', 'retraite', 'autre'] as const),
       monthlyIncome: num(form, 'monthlyIncome'),
       monthlyBudget: num(form, 'monthlyBudget'),
-      missingDocuments: files.length === 0,
+      missingDocuments: true, // remis à faux plus bas si toutes les pièces demandées sont jointes
     })
   }
   if (type === 'tradein') {
@@ -108,8 +112,9 @@ export async function submitRequest(form: FormData): Promise<ActionResult> {
         payload.logger.error({ err, request: request.id }, 'Fichier non enregistré, demande conservée')
       }
     }
-    if (failedFiles && type === 'financing') {
-      await payload.update({ collection: 'requests', id: request.id, data: { missingDocuments: true }, overrideAccess: true, context: { skipEmails: true } })
+    if (type === 'financing' && uploaded.length && !missingRequired(data.profile, uploaded.map((d) => d.kind)).length) {
+      await payload.update({ collection: 'requests', id: request.id, data: { missingDocuments: false }, overrideAccess: true, context: { skipEmails: true } })
+      request.missingDocuments = false
     }
     if (type === 'tradein' && uploaded.length) {
       await payload.update({
@@ -141,7 +146,7 @@ export async function submitRequest(form: FormData): Promise<ActionResult> {
       ok: false,
       error: fileRejected
         ? 'Fichier refusé. Envoyez un PDF complet ou une photo JPG, PNG ou HEIC.'
-        : 'Une erreur est survenue. Réessayez ou appelez-nous.',
+        : DOWN,
     }
   }
 }
@@ -158,19 +163,23 @@ export async function bookAppointment(form: FormData): Promise<ActionResult> {
   const kind = pick(str(form, 'kind'), ['test-drive', 'visit', 'delivery'] as const) ?? 'visit'
 
   if (!name) return { ok: false, error: 'Merci d’indiquer votre nom.' }
-  if (!isEmail(email)) return { ok: false, error: 'Adresse e-mail invalide.' }
-  if (!isPhone(phone)) return { ok: false, error: 'Numéro de téléphone invalide.' }
+  if (!isEmail(email)) return { ok: false, error: BAD_EMAIL }
+  if (!isPhone(phone)) return { ok: false, error: BAD_PHONE }
   if (form.get('privacy') !== 'on') return { ok: false, error: 'Merci d’accepter la politique de confidentialité.' }
 
   const payload = await payloadClient()
-  if (!(await isSlotAvailable(payload, startsAt))) return { ok: false, error: 'Ce créneau vient d’être pris. Choisissez-en un autre.' }
-
-  const vehicleId = num(form, 'vehicle')
-  await payload.create({
-    collection: 'appointments',
-    data: { name, email, phone, startsAt, kind, status: 'confirmed', vehicle: vehicleId || undefined },
-    overrideAccess: true,
-  })
+  try {
+    if (!(await isSlotAvailable(payload, startsAt))) return { ok: false, error: 'Ce créneau vient d’être pris. Choisissez-en un autre.' }
+    const vehicleId = num(form, 'vehicle')
+    await payload.create({
+      collection: 'appointments',
+      data: { name, email, phone, startsAt, kind, status: 'confirmed', vehicle: vehicleId || undefined },
+      overrideAccess: true,
+    })
+  } catch (err) {
+    payload.logger.error({ err }, 'Échec de prise de rendez-vous')
+    return { ok: false, error: `Le rendez-vous n’a pas pu être enregistré. ${DOWN}` }
+  }
   return { ok: true, message: emailEnabled() ? 'Rendez-vous confirmé. Vous allez recevoir un e-mail récapitulatif.' : 'Rendez-vous confirmé. À bientôt à l’agence !' }
 }
 
@@ -191,9 +200,18 @@ export async function subscribe(form: FormData): Promise<ActionResult> {
   if (spam) return { ok: false, error: spam }
 
   const email = str(form, 'email', 160).toLowerCase()
-  if (!isEmail(email)) return { ok: false, error: 'Adresse e-mail invalide.' }
+  if (!isEmail(email)) return { ok: false, error: BAD_EMAIL }
   if (form.get('consent') !== 'on') return { ok: false, error: 'Merci de confirmer votre accord pour recevoir nos e-mails.' }
 
+  try {
+    return await saveSubscription(form, email)
+  } catch (err) {
+    console.error('Échec d’inscription', err)
+    return { ok: false, error: DOWN }
+  }
+}
+
+async function saveSubscription(form: FormData, email: string): Promise<ActionResult> {
   const mode = str(form, 'mode')
   if (mode === 'alert') {
     const brands = form.getAll('brands').map(Number).filter(Boolean)

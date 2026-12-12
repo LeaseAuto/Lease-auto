@@ -9,6 +9,8 @@ import { listMedia, uploadMedia, type MediaItem } from '@/lib/gestion/media-acti
 import { Dialog } from './Dialog'
 import { btn, field } from './ui'
 
+const OFFLINE = 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez.'
+
 /**
  * Choix d'une image : depuis la médiathèque, ou envoi d'une nouvelle (compressée dans le navigateur).
  * `value` = image choisie (ou null). Le parent enregistre `value.id` dans le champ upload.
@@ -23,7 +25,7 @@ export function ImagePicker({ value, onChange, label = 'Image', defaultAlt = '' 
 
   const load = async (search = q) => {
     setBusy(true)
-    const r = await listMedia(search)
+    const r = await listMedia(search).catch(() => ({ ok: false as const, error: OFFLINE }))
     setBusy(false)
     if (r.ok) setItems(r.items)
     else setError(r.error)
@@ -33,10 +35,12 @@ export function ImagePicker({ value, onChange, label = 'Image', defaultAlt = '' 
     if (!file) return
     setBusy(true)
     setError('')
-    const form = new FormData()
-    form.set('file', await compressImage(file))
-    form.set('alt', defaultAlt)
-    const r = await uploadMedia(form)
+    const r = await (async () => {
+      const form = new FormData()
+      form.set('file', await compressImage(file))
+      form.set('alt', defaultAlt)
+      return uploadMedia(form)
+    })().catch(() => ({ ok: false as const, error: OFFLINE }))
     setBusy(false)
     if (input.current) input.current.value = ''
     if (!r.ok) return setError(r.error)

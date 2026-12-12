@@ -9,7 +9,7 @@ import { demoCustomerExists } from '@/lib/demo-customer'
 import { FORMULA_LABELS, formatEUR, telHref } from '@/lib/format'
 import { manageAppointmentPath } from '@/lib/appointment-link'
 import { getSettings, payloadClient } from '@/lib/payload'
-import { BUSINESS_DOCS, isBusinessProfile, PERSONAL_DOCS } from '@/lib/required-documents'
+import { BUSINESS_DOCS, missingRequired, isBusinessProfile, PERSONAL_DOCS } from '@/lib/required-documents'
 import type { Appointment, Request } from '@/payload-types'
 
 import { closeSpace, openDemoSpace } from './actions'
@@ -218,9 +218,13 @@ export default async function CustomerSpacePage({ searchParams }: { searchParams
                       <FileText className="size-5 text-accent" aria-hidden /> Vos justificatifs
                     </h3>
                     <p className="mb-4 text-sm text-ink-2">
-                      {r.missingDocuments
-                        ? 'Envoyez vos pièces ici, en PDF ou en photo (4 Mo par envoi). Votre conseiller est prévenu et les vérifie.'
-                        : 'Votre dossier est complet. Vous pouvez encore ajouter une pièce si votre conseiller vous le demande.'}
+                      {(() => {
+                        // Le conseiller peut déclarer le dossier complet ; sinon on compte les pièces encore sans fichier.
+                        const left = r.missingDocuments ? missingRequired(r.profile, docsOf(r.id).map((d) => d.kind)).length : 0
+                        if (!r.missingDocuments) return 'Votre dossier est complet. Vous pouvez encore ajouter une pièce si votre conseiller vous le demande.'
+                        if (!left) return 'Toutes les pièces demandées sont envoyées. Votre conseiller les vérifie et vous prévient s’il manque quelque chose.'
+                        return `Il manque encore ${left} pièce${left > 1 ? 's' : ''}. Envoyez-les ici, en PDF ou en photo (4 Mo par envoi) : votre conseiller est prévenu et les vérifie.`
+                      })()}
                       {count > 0 ? ` ${count} fichier${count > 1 ? 's' : ''} reçu${count > 1 ? 's' : ''} au total.` : ''}
                     </p>
                     <DocumentUpload requestId={r.id} docs={docs} receivedKinds={receivedKinds(r.id)} />

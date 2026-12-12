@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
 import type { ActionResult } from '@/app/(frontend)/actions'
+import { errorText } from '@/lib/error-text'
 
 /** Réduit les photos de téléphone (souvent 4 à 8 Mo) avant l'envoi. Les PDF passent tels quels. */
 export async function compressImage(file: File, maxSide = 1800, quality = 0.82): Promise<File> {
@@ -63,10 +64,15 @@ export function ActionForm({
         const form = new FormData(e.currentTarget)
         form.set('startedAt', String(startedAt))
         try {
+          // Filtre anti-robots côté serveur : 3 s minimum après l'ouverture. Un humain rapide (remplissage
+          // automatique) attend simplement la fin du délai au lieu de recevoir une erreur.
+          const wait = startedAt + 3200 - Date.now()
+          if (wait > 0) await new Promise((r) => setTimeout(r, wait))
           await prepare?.(form)
           setResult(await action(form))
-        } catch {
-          setResult({ ok: false, error: 'Envoi impossible. Vérifiez votre connexion ou appelez-nous.' })
+        } catch (err) {
+          const t = errorText(err as Error)
+          setResult({ ok: false, error: t.reload ? 'Le site vient d’être mis à jour. Rechargez la page, puis renvoyez le formulaire.' : 'Envoi impossible : la connexion a été coupée. Vérifiez votre réseau et réessayez, ou appelez-nous.' })
         } finally {
           setPending(false)
         }

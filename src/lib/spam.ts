@@ -16,7 +16,7 @@ export async function checkSpam(form: FormData): Promise<string | null> {
   if (String(form.get('website') ?? '').trim()) return 'Envoi refusé.'
 
   const startedAt = Number(form.get('startedAt'))
-  if (!startedAt || Date.now() - startedAt < 3000) return 'Merci de vérifier le formulaire avant de l’envoyer.'
+  if (!startedAt || Date.now() - startedAt < 3000) return 'Envoi trop rapide. Patientez quelques secondes, puis cliquez à nouveau sur le bouton.'
 
   const h = await headers()
   const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'inconnu'

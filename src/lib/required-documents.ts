@@ -32,3 +32,10 @@ export const BUSINESS_DOCS: RequiredDoc[] = [
 
 /** Profils de la demande traités comme « indépendants et entreprises ». */
 export const isBusinessProfile = (profile?: string | null) => profile === 'independant' || profile === 'societe'
+
+/** Pièces à déposer en ligne qui n'ont encore aucun fichier reçu, d'après le profil et les types de fichiers reçus. */
+export function missingRequired(profile: string | null | undefined, receivedKinds: (string | null | undefined)[]): RequiredDoc[] {
+  const list = isBusinessProfile(profile) ? BUSINESS_DOCS : PERSONAL_DOCS
+  const got = new Set(receivedKinds.filter(Boolean))
+  return list.filter((d) => d.kind && !got.has(d.kind))
+}

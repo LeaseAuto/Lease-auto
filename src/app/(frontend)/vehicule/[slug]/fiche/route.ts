@@ -10,8 +10,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const v = docs[0]
   if (!v) return new Response('Annonce introuvable.', { status: 404 })
 
+  // Images lues sur le serveur lui-même : adresse interne (Clever Cloud), puis celle de la requête, puis l'adresse publique.
   const origin = new URL(req.url).origin
-  const pdf = await vehiclePdf(v, await getSettings(), origin, process.env.NEXT_PUBLIC_SERVER_URL || origin)
+  const site = process.env.NEXT_PUBLIC_SERVER_URL || origin
+  const origins = [...new Set([process.env.PORT ? `http://127.0.0.1:${process.env.PORT}` : null, origin, site].filter((o): o is string => Boolean(o)))]
+  const pdf = await vehiclePdf(v, await getSettings(), origins, site)
   return new Response(Buffer.from(pdf), {
     headers: {
       'Content-Type': 'application/pdf',

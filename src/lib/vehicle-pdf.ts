@@ -45,14 +45,27 @@ function lexicalLines(value: unknown): string[] {
   return out.map((l) => l.trim()).filter(Boolean)
 }
 
+/** Fichier du site lu en interne : on essaie chaque adresse du serveur (interne d'abord), la première qui répond gagne. */
+async function fetchAsset(origins: string[], path: string): Promise<Buffer | null> {
+  for (const origin of origins) {
+    try {
+      const res = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(10_000) })
+      if (res.ok) return Buffer.from(await res.arrayBuffer())
+    } catch {
+      // adresse suivante
+    }
+  }
+  console.error('Fiche PDF : fichier introuvable', path)
+  return null
+}
+
 /** Photo de l'annonce en JPEG (les photos sont en WebP, que le PDF ne lit pas). */
-async function loadPhoto(doc: PDFDocument, origin: string, media: Media | undefined, size: 'large' | 'card'): Promise<PDFImage | null> {
+async function loadPhoto(doc: PDFDocument, origins: string[], media: Media | undefined, size: 'large' | 'card'): Promise<PDFImage | null> {
   const src = mediaSrc(media, size) ?? mediaSrc(media)
-  if (!src) return null
+  const file = src ? await fetchAsset(origins, src) : null
+  if (!file) return null
   try {
-    const res = await fetch(new URL(src, origin), { signal: AbortSignal.timeout(15_000) })
-    if (!res.ok) return null
-    const jpg = await sharp(Buffer.from(await res.arrayBuffer())).resize({ width: 1400, withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 80 }).toBuffer()
+    const jpg = await sharp(file).resize({ width: 1400, withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 80 }).toBuffer()
     return await doc.embedJpg(jpg)
   } catch (err) {
     console.error('Fiche PDF : photo illisible', src, err)
@@ -60,17 +73,13 @@ async function loadPhoto(doc: PDFDocument, origin: string, media: Media | undefi
   }
 }
 
-async function loadLogo(doc: PDFDocument, origin: string): Promise<PDFImage | null> {
-  try {
-    const res = await fetch(new URL('/images/logo-lease-auto.png', origin), { signal: AbortSignal.timeout(10_000) })
-    return res.ok ? await doc.embedPng(Buffer.from(await res.arrayBuffer())) : null
-  } catch {
-    return null
-  }
+async function loadLogo(doc: PDFDocument, origins: string[]): Promise<PDFImage | null> {
+  const file = await fetchAsset(origins, '/images/logo-lease-auto.png')
+  return file ? doc.embedPng(file).catch(() => null) : null
 }
 
-/** `origin` : d'où lire les images ; `siteUrl` : adresse publique imprimée en bas de page. */
-export async function vehiclePdf(v: Vehicle, settings: Setting, origin: string, siteUrl: string): Promise<Uint8Array> {
+/** `origins` : adresses où lire les images du site ; `siteUrl` : adresse publique imprimée en bas de page. */
+export async function vehiclePdf(v: Vehicle, settings: Setting, origins: string[], siteUrl: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   doc.setTitle(`Fiche ${v.title}`)
   doc.setAuthor(settings.company?.name ?? 'Lease Auto')
@@ -86,9 +95,9 @@ export async function vehiclePdf(v: Vehicle, settings: Setting, origin: string, 
 
   const photos = (v.gallery ?? []).filter((m): m is Media => typeof m === 'object')
   const [logo, main, ...thumbs] = await Promise.all([
-    loadLogo(doc, origin),
-    loadPhoto(doc, origin, photos[0], 'large'),
-    ...photos.slice(1, 4).map((m) => loadPhoto(doc, origin, m, 'card')),
+    loadLogo(doc, origins),
+    loadPhoto(doc, origins, photos[0], 'large'),
+    ...photos.slice(1, 4).map((m) => loadPhoto(doc, origins, m, 'card')),
   ])
 
   const company = settings.company

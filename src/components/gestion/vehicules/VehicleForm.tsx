@@ -343,14 +343,14 @@ export function VehicleForm({
       )}
 
       <div className="mx-auto max-w-5xl space-y-6">
-        <Card title="Importer une fiche Word" icon={FileText}>
+        <Card title="Importer une fiche Word ou PDF" icon={FileText}>
           <div className="flex flex-wrap items-center gap-3">
             <label className={`${btn.ghost} cursor-pointer ${importing ? 'pointer-events-none opacity-60' : ''}`}>
               {importing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
-              {importing ? 'Lecture…' : 'Choisir un document .docx'}
+              {importing ? 'Lecture…' : 'Choisir un document (.docx ou .pdf)'}
               <input
                 type="file"
-                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
                 className="sr-only"
                 disabled={importing}
                 onChange={(e) => {
@@ -361,7 +361,7 @@ export function VehicleForm({
               />
             </label>
             <p className="min-w-0 flex-1 text-sm text-ink-3">
-              La fiche de l’agence (titre avec prix, kilométrage, année, financement, équipements) remplit les champs ci-dessous. Les photos ne sont pas reprises.{' '}
+              La fiche de l’agence (titre avec prix, kilométrage, année, financement, équipements) remplit les champs ci-dessous. Les photos ne sont pas reprises. Un PDF scanné (photo de papier) ne peut pas être lu.{' '}
               <a href="/modeles/fiche-vehicule.docx" download className="font-bold text-accent hover:underline">
                 Télécharger le modèle de fiche
               </a>

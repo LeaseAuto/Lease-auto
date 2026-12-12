@@ -38,6 +38,15 @@ describe('fiche véhicule Word', () => {
     expect(d.warnings).toEqual([])
   })
 
+  it('recolle un titre coupé sur deux lignes (PDF)', () => {
+    const d = parseVehicleLines(['VOLKSWAGEN T-ROC II 1.5 TSI 150 CH STYLE DSG7 5P 25 990€ TTC ou', '465€/MOIS', 'Kilométrage : 49 689 km'])
+    expect(d).toMatchObject({ title: 'VOLKSWAGEN T-ROC II 1.5 TSI 150 CH STYLE DSG7 5P', price: 25990, mileage: 49689 })
+    expect(d.monthly?.amount).toBe(465)
+    expect(d.description).not.toContain('MOIS')
+    const e = parseVehicleLines(['AUDI A3 SPORTBACK 1.5 35 150 CH S-LINE', '36 990€ ou 658€/MOIS', 'Kilométrage : 8 549 km'])
+    expect(e).toMatchObject({ title: 'AUDI A3 SPORTBACK 1.5 35 150 CH S-LINE', price: 36990, mileage: 8549 })
+  })
+
   it('signale deux mensualités différentes et retient celle du titre', () => {
     const d = parseVehicleLines(['AUDI R8 II 5.2 V10 FSI 570 CH QUATTRO S-TRONIC 139 990€ ou 2 559€/MOIS', 'Financement possible sur 61 mois avec un apport de 15 000€ et une mensualité de 568€ TTC. Prix : 139 990€ TTC'])
     expect(d.price).toBe(139990)

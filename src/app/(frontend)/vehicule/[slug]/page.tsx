@@ -1,5 +1,5 @@
 import { RichText } from '@payloadcms/richtext-lexical/react'
-import { CalendarCheck, CarFront, Check, Phone, ShieldCheck, Truck } from 'lucide-react'
+import { CalendarCheck, CarFront, Check, FileDown, Phone, ShieldCheck, Truck } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cache } from 'react'
@@ -254,6 +254,10 @@ export default async function VehiclePage({ params }: Props) {
                   <Phone className="size-4" aria-hidden /> {phone}
                 </a>
               )}
+              {/* Lien de fichier, pas de navigation Next : le navigateur télécharge le PDF. */}
+              <a href={`/vehicule/${v.slug}/fiche`} download className="btn-ghost w-full" rel="nofollow">
+                <FileDown className="size-4" aria-hidden /> Télécharger la fiche (PDF)
+              </a>
             </div>
             <div className="mt-5 border-t border-line pt-4">
               <ShareButtons title={v.title} url={url} />

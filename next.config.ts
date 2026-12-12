@@ -42,6 +42,9 @@ const nextConfig: NextConfig = {
       { source: '/reservation', destination: '/rendez-vous', permanent: true },
       { source: '/booking', destination: '/rendez-vous', permanent: true },
       { source: '/politique-de-confidentialite', destination: '/confidentialite', permanent: true },
+      // Ancienne adresse de la marque, avec une faute de frappe.
+      { source: '/vehicules/wolkswagen', destination: '/vehicules/volkswagen', permanent: true },
+      { source: '/vehicules/wolkswagen/:path*', destination: '/vehicules/volkswagen/:path*', permanent: true },
     ]
   },
   // En-têtes de sécurité, sur toutes les réponses.

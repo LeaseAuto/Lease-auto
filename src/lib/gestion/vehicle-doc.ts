@@ -99,7 +99,21 @@ const FUELS: [RegExp, Vehicle['fuel']][] = [
 const HEADING = /^(exterieur( et chassis)?|interieur|securite|autres?|confort|multimedia|equipements? ?(&|et) ?options?)\s*:?$/
 const FOOTER = /^(lease auto|- ?par telephone|- ?a visiter|- ?ouvert|\d{1,3} (boulevard|bd|avenue|rue) )/
 
+/** Titre coupé sur deux lignes (fréquent dans un PDF) : « … 25 990€ TTC ou » puis « 465€/MOIS », ou le prix seul à la ligne. */
+function joinTitle(lines: string[]): string[] {
+  const out = [...lines]
+  for (let i = 0; i < 2 && out.length > 1; i++) {
+    const next = out[1]
+    const titleWithoutPrice = !/\d\s*€/.test(out[0]) && /^[^:]{0,80}$/.test(next) && /^(\d[\d ]*\s*€|[-–]\s*\d)/.test(next)
+    const priceTail = /^(\d[\d ]*\s*€\s*\/\s*mois|ttc\b|ou\b)/i.test(next) && /€/.test(out[0])
+    if (!titleWithoutPrice && !priceTail) break
+    out.splice(0, 2, `${out[0]} ${next}`)
+  }
+  return out
+}
+
 export function parseVehicleLines(lines: string[]): VehicleDoc {
+  lines = joinTitle(lines)
   const doc: VehicleDoc = { equipment: [], description: '', warnings: [] }
   let titleMonthly: number | undefined
   const text: string[] = []

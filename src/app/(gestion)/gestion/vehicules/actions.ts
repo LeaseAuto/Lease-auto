@@ -18,6 +18,7 @@ import {
 import { loadOptions } from '@/components/gestion/vehicules/load'
 import { slugify } from '@/fields/slug'
 import { isAdminUser, requireStaff, type Staff } from '@/lib/gestion/session'
+import { pdfLines } from '@/lib/gestion/pdf-lines'
 import { docxLines, matchBrandModel, parseVehicleLines, type VehicleDoc } from '@/lib/gestion/vehicle-doc'
 import { mediaSrc } from '@/lib/media'
 import type { Vehicle } from '@/payload-types'
@@ -258,12 +259,17 @@ export async function readVehicleDoc(form: FormData): Promise<Result<{ doc: Vehi
   const { payload, user } = await requireStaff()
   const file = form.get('file')
   if (!(file instanceof File) || !file.size) return { ok: false, error: 'Aucun fichier reçu.' }
-  if (!/\.docx$/i.test(file.name)) {
-    return { ok: false, error: `« ${file.name} » n’est pas un document Word (.docx). Un ancien fichier .doc est à réenregistrer en .docx depuis Word.` }
+  const pdf = /\.pdf$/i.test(file.name)
+  if (!pdf && !/\.docx$/i.test(file.name)) {
+    return { ok: false, error: `« ${file.name} » n’est ni un document Word (.docx) ni un PDF. Un ancien fichier .doc est à réenregistrer en .docx depuis Word.` }
   }
   if (file.size > 4 * 1024 * 1024) return { ok: false, error: `« ${file.name} » est trop lourd (4 Mo au maximum). Retirez les images du document.` }
-  const lines = docxLines(Buffer.from(await file.arrayBuffer()))
-  if (!lines?.length) return { ok: false, error: `« ${file.name} » n’a pas pu être lu. Ouvrez-le dans Word et réenregistrez-le en .docx.` }
+  const buf = Buffer.from(await file.arrayBuffer())
+  const lines = pdf ? await pdfLines(buf) : docxLines(buf)
+  if (pdf && lines && !lines.length) {
+    return { ok: false, error: `« ${file.name} » ne contient pas de texte : c’est sans doute un scan ou une photo. Importez la fiche Word, ou un PDF enregistré depuis Word.` }
+  }
+  if (!lines?.length) return { ok: false, error: pdf ? `« ${file.name} » n’a pas pu être lu. Réenregistrez-le en PDF depuis Word.` : `« ${file.name} » n’a pas pu être lu. Ouvrez-le dans Word et réenregistrez-le en .docx.` }
   const doc = parseVehicleLines(lines)
   if (!doc.price && !doc.mileage && !doc.equipment.length) {
     return { ok: false, error: `« ${file.name} » ne ressemble pas à une fiche véhicule : ni prix, ni kilométrage, ni équipements reconnus.` }
